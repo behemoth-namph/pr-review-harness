@@ -1,9 +1,18 @@
 {
   "name": "pr-review-harness",
-  "version": "0.1.0",
-  "description": "Spec-first review of someone else's PR: builds one spec from the issue network, reviews the code twice independently, verifies every finding, keeps comments to the few that need action, and checks approval readiness. Suggests comments, never posts them.",
-  "author": { "name": "behemoth-namph" },
+  "version": "0.2.0",
+  "description": "Spec-first harnesses for GitHub work. pr-review: reviews someone else's PR against its issue network, verifies every finding, suggests few comments, never posts. issue-to-pr: implements an issue or a prompt with plan approval, tests, deterministic checks, independent verified review and a Draft PR after a second approval.",
+  "author": {
+    "name": "behemoth-namph"
+  },
   "repository": "https://github.com/behemoth-namph/pr-review-harness",
   "license": "MIT",
-  "keywords": ["code-review", "pull-request", "github", "workflow", "agents"]
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "github",
+    "workflow",
+    "agents",
+    "implementation"
+  ]
 }

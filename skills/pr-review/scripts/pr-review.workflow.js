@@ -183,22 +183,32 @@ const DRAFT_SCHEMA = {
 // Resolve the custom agent. A plugin's agents are namespaced ("<plugin>:<agent>"); a copied-into-.claude/agents install uses the bare name.
 // An exception means "that name is unknown" -> try the next candidate. A null result means the agent ran but produced nothing ->
 // retry once with the generic agent, told to read the agent definition file. Every fallback is logged; nothing is dropped silently.
+// Model per agent: the same as the `model:` line of agents/<name>.md (tests/test_agent_models.py keeps them in sync); config.models
+// overrides per agent. Passed explicitly so the generic fallback runs on the intended model instead of the session's.
+const MODELS = { 'pr-spec-analyst': 'opus', 'pr-code-reviewer': 'opus', 'pr-finding-verifier': 'opus', 'pr-comment-drafter': 'sonnet', ...(CFG.models || {}) }
 const resolved = {}
+const GENERIC = '__generic__'  // neither name is registered (e.g. the plugin is not loaded in this session): stop retrying them
 async function run(agentType, prompt, opts) {
-  const candidates = resolved[agentType] ? [resolved[agentType]] : [`${NS}:${agentType}`, agentType]
+  const candidates = resolved[agentType] === GENERIC ? [] : resolved[agentType] ? [resolved[agentType]] : [`${NS}:${agentType}`, agentType]
+  let unknown = 0
   for (const type of candidates) {
     try {
-      const r = await agent(prompt, { ...opts, agentType: type })
+      const r = await agent(prompt, { ...opts, agentType: type, model: MODELS[agentType] })
       resolved[agentType] = type
       if (r) return r
       break
     } catch (e) {
+      if (/not found/i.test(String(e))) unknown++
       log(`${opts.label}: agentType ${type} failed (${String(e).slice(0, 100)})`)
     }
   }
-  log(`${opts.label}: retrying with the generic agent`)
+  if (candidates.length && unknown === candidates.length && !resolved[agentType]) {
+    resolved[agentType] = GENERIC
+    log(`${agentType}: no registered agent type; later calls go straight to the generic agent`)
+  }
+  if (candidates.length) log(`${opts.label}: retrying with the generic agent (model ${MODELS[agentType] || 'session'})`)
   try {
-    return await agent(`First read ${A.skillDir}/../../agents/${agentType}.md (or the agent definition named ${agentType} if that path does not exist) and act exactly in the role it defines.\n\n${prompt}`, opts)
+    return await agent(`First read ${A.skillDir}/../../agents/${agentType}.md (or the agent definition named ${agentType} if that path does not exist) and act exactly in the role it defines.\n\n${prompt}`, { ...opts, model: MODELS[agentType] })
   } catch (e) {
     log(`${opts.label}: failed (${String(e).slice(0, 100)})`)
     return null

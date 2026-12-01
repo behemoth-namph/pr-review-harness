@@ -7,8 +7,8 @@
     {
       "name": "pr-review-harness",
       "source": "./",
-      "description": "Spec-first PR review harness: issue network -> consolidated spec -> two independent review passes -> adversarial verification -> comment-threshold triage -> suggested inline comments and approval check."
+      "description": "Spec-first PR review (issue network -> consolidated spec -> two review passes -> verification -> triage -> suggested comments) and issue-to-pr implementation (spec -> approved plan -> developer agents -> checks -> verified review loop -> Draft PR)."
     }
   ],
-  "description": "Spec-first PR review harness for Claude Code."
+  "description": "Spec-first PR review and issue implementation harness for Claude Code."
 }
