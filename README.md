@@ -92,14 +92,44 @@ See [`examples/pr-review.config.example.json`](examples/pr-review.config.example
   ```
 - Review data (issue text, comments) is untrusted input. Agents are told to treat it as data, but a malicious issue could still try to steer a review; read the report with that in mind.
 
+## Second skill: issue-to-pr (implement an issue or a prompt)
+
+The same plugin also ships `issue-to-pr`, which goes the other way: from an issue (URL / `#N`) or a free-text request to a
+**Draft PR**, reusing the spec half of `pr-review`.
+
+```
+P0 input + workspace ─ P1 spec (issue network via the pr-review collector + spec-only workflow, or the prompt)
+   ─ P2 plan (impl-planner: precedent, files, acceptance criteria, every spec open point handled) ─ plan-gate (code)
+     ★ you approve the plan / answer questions; drafts for the issue in issue-questions.md, never posted ★
+   ─ P3 branch ─ P4 implement (impl-developer per slice, with tests) ─ P5 deterministic checks (impl_tools.py checks)
+   ─ P6 independent review of a snapshot commit: topdown + bottomup + adversarial, every finding verified; fix loop ≤ 3 rounds
+   ─ P7 E2E if the plan needs it ─ P8 evidence (impl-evidence: before/after screenshots via the project's E2E fixtures,
+     real backend output; impl_tools.py swap restores the tree from the snapshot)
+   ─ P9 PR body rendered by impl_tools.py pr-body (evidence + check logs from real files)  ★ you approve commit/push ★
+     → images uploaded through Claude in Chrome → Draft PR
+```
+
+- Two human checkpoints; nothing leaves the machine before the second. It never comments on issues and never opens a non-draft PR.
+- Hard gates in code: a check that could not run is `not-run` (exit 2), never passed; a review round passes only with no confirmed
+  ≥ MEDIUM finding, no unjudged disputed finding, no coverage gap and no missing review pass.
+- Reviews read an unreferenced **snapshot commit** of the working tree (`git commit-tree` on a temporary index), so HEAD, the index
+  and your files are never touched until the final commit.
+
+Use: "implement issue #123", "このIssueを実装して <url>", "build <feature> and open a PR". Configure it per repository with
+`.claude/issue-to-pr.config.json` (layers, guides, check commands, git/PR conventions, E2E rules); see
+[`examples/issue-to-pr.config.example.json`](examples/issue-to-pr.config.example.json) and the table in `skills/issue-to-pr/SKILL.md`.
+Keep the config out of a shared repository if it is personal (`.git/info/exclude`), and git-ignore the workspace
+(default `.claude/planning/issue-to-pr/`).
+
 ## Layout
 
 ```
 .claude-plugin/        plugin.json, marketplace.json
-agents/                pr-spec-analyst, pr-code-reviewer, pr-finding-verifier, pr-comment-drafter
+agents/                pr-spec-analyst, pr-code-reviewer, pr-finding-verifier, pr-comment-drafter, impl-planner, impl-developer, impl-evidence
 skills/pr-review/      SKILL.md (orchestrator), references/, scripts/
-examples/              example project config
-tests/                 offline tests (mock workflow run, diff-hunk parsing)
+skills/issue-to-pr/    SKILL.md (orchestrator), references/, scripts/ (impl_tools.py, impl-review.workflow.js)
+examples/              example project configs
+tests/                 offline tests (mock workflow runs, diff-hunk parsing, snapshot/checks)
 ```
 
 ## Tests
@@ -107,6 +137,9 @@ tests/                 offline tests (mock workflow run, diff-hunk parsing)
 ```bash
 node tests/mock_workflow.test.mjs          # runs the workflow with fake agents and asserts the hard gates
 python3 -I tests/test_validate_inline_lines.py
+node tests/mock_impl_review.test.mjs       # issue-to-pr review gates
+python3 -I tests/test_impl_tools.py        # snapshot leaves HEAD/index/tree untouched; checks pass/fail/skip/not-run; plan-gate; swap; pr-body; attribution-check
+python3 -I tests/test_agent_models.py      # each workflow's per-agent model equals the agent file's model: line
 ```
 
 The mock run checks the orchestration logic only. It does not say anything about the quality of real agents' reviews; that has been exercised

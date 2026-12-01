@@ -1,0 +1,177 @@
+{
+  "projectContext": "Example: a multi-tenant web app. Rails API with GraphQL in packages/backend, a Next.js frontend in packages/web, shared UI in packages/ui, one Yarn-workspaces monorepo.",
+  "conventionDocs": [
+    "CLAUDE.md",
+    "packages/*/CLAUDE.md",
+    ".claude/rules/*.md"
+  ],
+  "scopeMarkers": [
+    "Out of scope",
+    "Non-goals",
+    "Follow-up issue"
+  ],
+  "reviewFocus": [
+    "Every query is scoped to the current tenant",
+    "Jobs are enqueued outside transactions"
+  ],
+  "artifactLanguage": "English",
+  "workspaceRoot": ".claude/planning/issue-to-pr",
+  "refDigits": [
+    3,
+    6
+  ],
+  "git": {
+    "defaultBase": "main",
+    "remote": "origin",
+    "branchPattern": "feature/{issue}_{slug}",
+    "commitPattern": "[#{issue}] {summary}",
+    "aiAttribution": true,
+    "prTitlePattern": "{title}",
+    "prBodyTemplate": [
+      "## Summary",
+      "",
+      "Closes #{issue}",
+      "",
+      "<what changes for whom and why, in two or three lines>",
+      "",
+      "## Where to look first",
+      "",
+      "- <the decision or risky part the reviewer should check first, and why>",
+      "",
+      "## Changes",
+      "",
+      "- <per layer, with the reason for each non-obvious choice>",
+      "",
+      "## Screens and behaviour",
+      "",
+      "{{evidence}}",
+      "",
+      "## Verification",
+      "",
+      "{{checks}}",
+      "",
+      "## Out of scope / remaining",
+      "",
+      "- <item and reason, or none>"
+    ],
+    "workingCopyNotes": [
+      "Services in docker-compose mount the main checkout: run checks there, not in a separate worktree."
+    ]
+  },
+  "layers": [
+    {
+      "name": "backend",
+      "paths": [
+        "packages/backend/"
+      ],
+      "guides": [
+        "packages/backend/CLAUDE.md"
+      ],
+      "notes": [
+        "Run Rails commands inside the container: docker compose exec -T backend ..."
+      ],
+      "devCommands": [
+        "docker compose exec -T backend bundle exec rspec <spec file>",
+        "docker compose exec -T backend bundle exec rubocop <file>"
+      ]
+    },
+    {
+      "name": "web",
+      "paths": [
+        "packages/web/"
+      ],
+      "guides": [
+        "packages/web/CLAUDE.md"
+      ],
+      "notes": [
+        "After a GraphQL schema change in backend, run `yarn workspace web codegen` (needs the backend running) before frontend work."
+      ],
+      "devCommands": [
+        "yarn workspace web lint",
+        "yarn workspace web test"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "RuboCop",
+      "paths": [
+        "packages/backend/"
+      ],
+      "fileRegex": "\\.rb$",
+      "pathRoot": "packages/backend/",
+      "cmd": "docker compose exec -T backend bundle exec rubocop --format simple {files}",
+      "needsService": "backend"
+    },
+    {
+      "name": "RSpec",
+      "paths": [
+        "packages/backend/"
+      ],
+      "fileRegex": "\\.rb$",
+      "pathRoot": "packages/backend/",
+      "specMap": [
+        {
+          "from": "^app/(.+)\\.rb$",
+          "to": "spec/\\1_spec.rb"
+        }
+      ],
+      "cmd": "docker compose exec -T backend bundle exec rspec {specs}",
+      "needsService": "backend",
+      "timeoutSec": 1200
+    },
+    {
+      "name": "ESLint web",
+      "paths": [
+        "packages/web/"
+      ],
+      "cmd": "yarn workspace web lint"
+    },
+    {
+      "name": "tsc web",
+      "paths": [
+        "packages/web/"
+      ],
+      "fileRegex": "\\.(ts|tsx)$",
+      "cwd": "packages/web",
+      "cmd": "npx tsc --noEmit"
+    }
+  ],
+  "forbiddenCommands": [
+    "git push --force",
+    "yarn install (in a worktree)"
+  ],
+  "e2e": {
+    "when": "The change alters a user-visible flow covered by e2e/.",
+    "instructions": [
+      "Read e2e/README.md first.",
+      "Add the case, run only that case, and show it fails without the change."
+    ]
+  },
+  "maxFixRounds": 3,
+  "evidence": {
+    "screenLayers": [
+      "web"
+    ],
+    "specDir": "e2e/.evidence",
+    "readiness": "cd e2e && npm run health",
+    "setup": [
+      "docker compose up -d",
+      "cd e2e && npm ci"
+    ],
+    "instructions": [
+      "Log in and create data with the fixtures in e2e/fixtures/; selectors live in e2e/pages/.",
+      "Run: cd e2e && EVIDENCE_PHASE=<before|after> EVIDENCE_DIR=<abs dir> npx playwright test --config .evidence/playwright.config.ts"
+    ],
+    "beforeBlockers": [
+      "^packages/backend/db/migrate/",
+      "(^|/)package\\.json$"
+    ],
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "keepData": false,
+    "labels": {}
+  }
+}
